@@ -1,14 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Clapperboard, FileText, Keyboard, MonitorPlay, Video } from 'lucide-react'
+import {
+  Clapperboard,
+  Download,
+  FileText,
+  Keyboard,
+  MonitorPlay,
+  Video,
+  WifiOff,
+} from 'lucide-react'
 import { useTeleprompter } from './hooks/useTeleprompter'
 import { useMediaRecorder } from './hooks/useMediaRecorder'
 import { useWakeLock } from './hooks/useWakeLock'
+import { usePWAInstall } from './hooks/usePWAInstall'
+import {
+  deleteScript,
+  getAllScripts,
+  getSetting,
+  saveScript,
+  setSetting,
+} from './utils/db'
 import { SAMPLE_SCRIPTS, formatDuration } from './utils/formatters'
 import { ScriptEditor } from './components/ScriptEditor'
 import { TeleprompterView } from './components/TeleprompterView'
 import { ControlBar } from './components/ControlBar'
 import { RecordingSection } from './components/RecordingSection'
 import { ShortcutsModal } from './components/ShortcutsModal'
+import { InstallModal } from './components/InstallModal'
 
 function readStored(key, fallback) {
   try {
@@ -28,6 +45,13 @@ export default function App() {
   const [isTextMirrored, setIsTextMirrored] = useState(() => readStored('promptcam_mirror_text', false))
   const [isPreviewMirrored, setIsPreviewMirrored] = useState(() => readStored('promptcam_mirror_preview', true))
   const [isOutputMirrored, setIsOutputMirrored] = useState(() => readStored('promptcam_mirror_output', false))
+  const [textPosition, setTextPosition] = useState(() =>
+    readStored(
+      'promptcam_textPosition',
+      typeof window !== 'undefined' && window.innerWidth < 640 ? 'top' : 'center'
+    )
+  )
+  const [savedScripts, setSavedScripts] = useState([])
   const [showWebcamOverlay, setShowWebcamOverlay] = useState(false)
   const [overlayDim, setOverlayDim] = useState(65)
   const [isFullscreen, setIsFullscreen] = useState(false)
@@ -38,11 +62,29 @@ export default function App() {
 
   const teleprompter = useTeleprompter({ initialSpeed: readStored('promptcam_speed', 64) })
   const recorder = useMediaRecorder()
+  const pwa = usePWAInstall()
 
   // Prevent screen sleep while scrolling or recording
   useWakeLock(teleprompter.status === 'scrolling' || recorder.recordingState === 'recording')
 
-  // Persist script and user preferences across orientation changes & reloads
+  // Load saved scripts & settings from IndexedDB on startup (offline-ready)
+  useEffect(() => {
+    let mounted = true
+    ;(async () => {
+      const [scriptsList, storedTextPos] = await Promise.all([
+        getAllScripts(),
+        getSetting('textPosition', null),
+      ])
+      if (!mounted) return
+      setSavedScripts(scriptsList)
+      if (storedTextPos) setTextPosition(storedTextPos)
+    })()
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  // Persist script and user preferences across orientation changes, reloads & offline sessions
   useEffect(() => {
     try {
       localStorage.setItem('promptcam_script', JSON.stringify(script))
@@ -51,10 +93,42 @@ export default function App() {
       localStorage.setItem('promptcam_mirror_text', JSON.stringify(isTextMirrored))
       localStorage.setItem('promptcam_mirror_preview', JSON.stringify(isPreviewMirrored))
       localStorage.setItem('promptcam_mirror_output', JSON.stringify(isOutputMirrored))
+      localStorage.setItem('promptcam_textPosition', JSON.stringify(textPosition))
     } catch {
       // Ignore storage quota errors
     }
-  }, [script, fontSize, teleprompter.speed, isTextMirrored, isPreviewMirrored, isOutputMirrored])
+    setSetting('textPosition', textPosition)
+    setSetting('currentScript', script)
+  }, [
+    script,
+    fontSize,
+    teleprompter.speed,
+    isTextMirrored,
+    isPreviewMirrored,
+    isOutputMirrored,
+    textPosition,
+  ])
+
+  const handleSaveScriptToLibrary = useCallback(async (title, content) => {
+    const id = `script-${Date.now()}`
+    await saveScript({ id, title, content })
+    const updated = await getAllScripts()
+    setSavedScripts(updated)
+  }, [])
+
+  const handleLoadSavedScript = useCallback((item) => {
+    setScript(item.content)
+  }, [])
+
+  const handleDeleteSavedScript = useCallback(async (id) => {
+    await deleteScript(id)
+    const updated = await getAllScripts()
+    setSavedScripts(updated)
+  }, [])
+
+  const handleCycleTextPosition = useCallback(() => {
+    setTextPosition((prev) => (prev === 'top' ? 'center' : prev === 'center' ? 'lower' : 'top'))
+  }, [])
 
   // Sync fullscreen state with browser Fullscreen API (handles Esc key)
   useEffect(() => {
@@ -198,7 +272,14 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            {!pwa.isOnline && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-medium">
+                <WifiOff className="w-3 h-3" />
+                <span>Offline</span>
+              </span>
+            )}
+
             {isRecActive && (
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-mono font-semibold">
                 <span
@@ -208,6 +289,18 @@ export default function App() {
                 />
                 <span>{formatDuration(recorder.elapsedSeconds)}</span>
               </div>
+            )}
+
+            {!pwa.isInstalled && (
+              <button
+                type="button"
+                onClick={pwa.promptInstall}
+                title="Install PromptCam as an app"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 transition cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Install App</span>
+              </button>
             )}
 
             <button
@@ -316,6 +409,10 @@ export default function App() {
               script={script}
               onChange={setScript}
               scrollSpeed={teleprompter.speed}
+              savedScripts={savedScripts}
+              onSaveScript={handleSaveScriptToLibrary}
+              onLoadSavedScript={handleLoadSavedScript}
+              onDeleteSavedScript={handleDeleteSavedScript}
             />
           </div>
 
@@ -339,6 +436,8 @@ export default function App() {
               onJumpToProgress={teleprompter.jumpToProgress}
               isTextMirrored={isTextMirrored}
               onToggleTextMirror={() => setIsTextMirrored((m) => !m)}
+              textPosition={textPosition}
+              onCycleTextPosition={handleCycleTextPosition}
               isPreviewMirrored={isPreviewMirrored}
               showWebcamOverlay={showWebcamOverlay}
               onToggleWebcamOverlay={() => {
@@ -407,6 +506,11 @@ export default function App() {
       </main>
 
       <ShortcutsModal open={showShortcuts} onClose={() => setShowShortcuts(false)} />
+      <InstallModal
+        open={pwa.showIOSGuide}
+        onClose={() => pwa.setShowIOSGuide(false)}
+        isIOS={pwa.isIOS}
+      />
     </div>
   )
 }

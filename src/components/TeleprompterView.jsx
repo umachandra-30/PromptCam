@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import {
+  AlignVerticalJustifyCenter,
   Eye,
   EyeOff,
   FlipHorizontal2,
@@ -28,6 +29,8 @@ export function TeleprompterView({
   onJumpToProgress,
   isTextMirrored,
   onToggleTextMirror,
+  textPosition = 'top',
+  onCycleTextPosition,
   isPreviewMirrored,
   showWebcamOverlay,
   onToggleWebcamOverlay,
@@ -84,6 +87,12 @@ export function TeleprompterView({
   const isRecPaused = recordingState === 'paused'
 
   const paragraphs = script.trim() ? script.split(/\n/) : []
+
+  const positionConfig = {
+    top: { guideTop: '26%', paddingTop: '20vh', label: 'Top' },
+    center: { guideTop: '50%', paddingTop: '42vh', label: 'Center' },
+    lower: { guideTop: '66%', paddingTop: '56vh', label: 'Lower' },
+  }[textPosition] || { guideTop: '26%', paddingTop: '20vh', label: 'Top' }
 
   return (
     <section
@@ -186,6 +195,20 @@ export function TeleprompterView({
             </div>
           )}
 
+          {/* Text Position Toggle (Keep text close to camera) */}
+          {onCycleTextPosition && (
+            <button
+              type="button"
+              onClick={onCycleTextPosition}
+              title="Adjust reading position (Top keeps text near front camera)"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-800/80 text-zinc-300 border border-zinc-700/80 hover:bg-zinc-800 transition cursor-pointer"
+            >
+              <AlignVerticalJustifyCenter className="w-3.5 h-3.5 text-indigo-400" />
+              <span className="hidden sm:inline">Pos:</span>
+              <span>{positionConfig.label}</span>
+            </button>
+          )}
+
           {/* Mirror Text Toggle (Independent of Camera Preview & Saved Video) */}
           <button
             type="button"
@@ -262,10 +285,11 @@ export function TeleprompterView({
         <div className="pointer-events-none absolute inset-x-0 top-0 h-14 sm:h-20 z-10 bg-gradient-to-b from-zinc-950/90 to-transparent" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 sm:h-24 z-10 bg-gradient-to-t from-zinc-950/90 to-transparent" />
 
-        {/* Focal Reading Guide (positioned higher on mobile portrait to stay near front camera) */}
+        {/* Focal Reading Guide (adjustable vertical position to stay near camera) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-3 sm:inset-x-8 top-[34%] sm:top-1/2 -translate-y-1/2 h-20 sm:h-24 z-10 rounded-xl border-y border-indigo-400/20 bg-indigo-500/[0.04]"
+          style={{ top: positionConfig.guideTop }}
+          className="pointer-events-none absolute inset-x-3 sm:inset-x-8 -translate-y-1/2 h-20 sm:h-24 z-10 rounded-xl border-y border-indigo-400/20 bg-indigo-500/[0.04] transition-[top] duration-200"
         >
           <div className="absolute -left-1 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-indigo-400/70" />
           <div className="absolute -right-1 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-indigo-400/70" />
@@ -300,7 +324,7 @@ export function TeleprompterView({
               style={{
                 fontSize: `${fontSize}px`,
                 lineHeight: 1.42,
-                paddingTop: '42vh',
+                paddingTop: positionConfig.paddingTop,
                 paddingBottom: '48vh',
               }}
             >

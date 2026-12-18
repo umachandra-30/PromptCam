@@ -310,6 +310,10 @@ export function RecordingSection({
             <span>{recordingError}</span>
           </div>
         )}
+
+        <div className="px-4 py-2 bg-zinc-950/50 border-t border-zinc-800/70 text-[11px] text-zinc-500 leading-relaxed">
+          Script editing &amp; teleprompter work offline. Camera recording requires browser support, HTTPS, and active permissions.
+        </div>
       </div>
 
       {/* Recorded Video Output Card */}
