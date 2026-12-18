@@ -52,12 +52,14 @@ export function TeleprompterView({
 }) {
   const bgVideoRef = useRef(null)
   const pipVideoRef = useRef(null)
+  const pointerStartRef = useRef(null)
 
   useEffect(() => {
     const videoEl = bgVideoRef.current
     if (!videoEl) return
     if (stream && showWebcamOverlay) {
       videoEl.srcObject = stream
+      videoEl.play().catch(() => {})
     } else {
       videoEl.srcObject = null
     }
@@ -68,6 +70,7 @@ export function TeleprompterView({
     if (!pipEl) return
     if (stream && !showWebcamOverlay) {
       pipEl.srcObject = stream
+      pipEl.play().catch(() => {})
     } else {
       pipEl.srcObject = null
     }
@@ -89,7 +92,7 @@ export function TeleprompterView({
       className={`relative flex flex-col bg-zinc-950 border border-zinc-800/90 overflow-hidden shadow-2xl transition-all ${
         isFullscreen
           ? 'fixed inset-0 z-50 rounded-none w-screen h-[100dvh] border-0'
-          : 'rounded-2xl h-full min-h-[360px] sm:min-h-[440px] lg:min-h-[540px]'
+          : 'rounded-2xl h-full min-h-[220px] sm:min-h-[340px] lg:min-h-[540px]'
       }`}
     >
       {/* Top Toolbar */}
@@ -268,10 +271,23 @@ export function TeleprompterView({
           <div className="absolute -right-1 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-indigo-400/70" />
         </div>
 
-        {/* Scrollable Script Content */}
+        {/* Scrollable Script Content (tap to pause/resume when active, drag to scroll) */}
         <div
           ref={containerRef}
           onScroll={onSyncManualScroll}
+          onPointerDown={(e) => {
+            pointerStartRef.current = { x: e.clientX, y: e.clientY }
+          }}
+          onPointerUp={(e) => {
+            const start = pointerStartRef.current
+            pointerStartRef.current = null
+            if (!start) return
+            const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y)
+            if (moved < 8) {
+              if (isScrolling) onPauseScroll()
+              else if (isPaused) onResumeScroll()
+            }
+          }}
           style={{
             transform: isTextMirrored ? 'scaleX(-1)' : undefined,
             touchAction: 'pan-y',

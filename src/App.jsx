@@ -176,12 +176,14 @@ export default function App() {
 
   const isRecActive =
     recorder.recordingState === 'recording' || recorder.recordingState === 'paused'
+  const isInsecureMobile =
+    typeof window !== 'undefined' && window.isSecureContext === false
 
   return (
     <div className="min-h-[100dvh] flex flex-col bg-zinc-950 text-zinc-100 pb-[env(safe-area-inset-bottom)]">
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-12 sm:h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-950/60">
               <Clapperboard className="w-4 h-4 text-white" />
@@ -259,7 +261,13 @@ export default function App() {
       </header>
 
       {/* Main Studio Dashboard */}
-      <main className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-3 sm:py-5 flex flex-col gap-3 sm:gap-4">
+      <main className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-2.5 sm:py-5 flex flex-col gap-2.5 sm:gap-4 min-h-0">
+        {isInsecureMobile && (
+          <div className="px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs">
+            Camera &amp; microphone access requires <strong>HTTPS</strong> on mobile browsers. Open this app via HTTPS or localhost.
+          </div>
+        )}
+
         {/* Mobile notification banner when a recording finishes while on another tab */}
         {recorder.recordedUrl && mobileTab !== 'recording' && (
           <button
@@ -313,8 +321,8 @@ export default function App() {
 
           {/* Section 2: Teleprompter Screen */}
           <div
-            className={`lg:col-span-6 flex flex-col min-h-[380px] sm:min-h-[440px] lg:h-[calc(100vh-215px)] ${
-              mobileTab === 'teleprompter' ? 'block' : 'hidden lg:flex'
+            className={`lg:col-span-6 flex flex-col min-h-[220px] sm:min-h-[340px] lg:h-[calc(100vh-215px)] ${
+              mobileTab === 'teleprompter' ? 'flex flex-1' : 'hidden lg:flex'
             }`}
           >
             <TeleprompterView

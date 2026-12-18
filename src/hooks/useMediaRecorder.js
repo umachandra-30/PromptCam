@@ -380,7 +380,12 @@ export function useMediaRecorder() {
           setRecordingState('stopped')
         }
 
-        recorder.start(250)
+        // iOS Safari MP4 MediaRecorder works most reliably without small timeslices
+        if ((supportedType || '').includes('mp4')) {
+          recorder.start()
+        } else {
+          recorder.start(250)
+        }
         setElapsedSeconds(0)
         setRecordingState('recording')
         startTimer()

@@ -54,6 +54,7 @@ export function RecordingSection({
     if (!el) return
     if (stream) {
       el.srcObject = stream
+      el.play().catch(() => {})
     } else {
       el.srcObject = null
     }
